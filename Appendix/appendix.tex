@@ -1,0 +1,354 @@
+% !TeX program = pdflatex
+\documentclass[journal]{IEEEtran}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{stfloats}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{cite}
+\hyphenation{op-tical net-works semi-conduc-tor IEEE-Xplore}
+\usepackage[hidelinks]{hyperref}
+
+% Paragraph headings: bold run-in titles followed by an English period.
+\makeatletter
+\renewcommand{\paragraph}{%
+	\@startsection{paragraph}{4}{0pt}%
+	{0ex plus 0.1ex minus 0.1ex}{0ex}%
+	{\normalfont\normalsize\bfseries\def\@IEEEsectpunct{.\ }}%
+}
+
+\makeatother
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+% Continue the numbering from the main paper (12 figures, 6 tables, 25 equations).
+\setcounter{figure}{12}
+\setcounter{table}{6}
+\setcounter{equation}{25}
+\appendices
+	\section{Security Evidence for the Experimental Configurations}
+	\label{app:security-evidence}
+	
+	Appendix~\ref{app:security-assumptions} defines the proof assumptions
+	used in this section.
+    Table~\ref{tab:proof-coverage} lists the reduction targets.
+    To cover the failure of either component, both directions must
+    hold in the relevant model.
+
+	\begin{table*}[!t]
+    \caption{Hybrid EUF-CMA reductions for the tested configurations with access to the hybrid signer alone.}
+	\label{tab:proof-coverage}
+	\centering
+	\footnotesize
+	\setlength{\tabcolsep}{4pt}
+	\renewcommand{\arraystretch}{1.0}
+	\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{0.34\textwidth}Y@{}}
+	\toprule
+    {\textit{Configuration}} & {\textit{Target of the reduction}} & {\textit{Scope and conditions}} \\
+	\midrule
+	{Concat (A--F)} & {Either signer on $T$.} & {Both signatures on $T$ are verified under independent keys.} \\
+	{Strong nest (A--F)} & {Inner signer on $T$ or outer signer on $\mathsf{Enc}(T,\sigma_C)$.} & {The outer encoding binds $T$ and the inner signature.} \\
+	{A-weak-nest} & {Inner RSA-PSS signer on $T$.} & {A fresh $T$ need not give a fresh outer input $\sigma_C$.} \\
+	\midrule
+	{A/B-fuse} & {Native PQ signer on $u\parallel r$ or RSA-PSS on $v$ (BoP-3).} & {The PQ argument requires collision resistance of the input hash. The RSA argument uses salt extraction and a programmable classical random oracle.} \\
+	{C/E-fuse} & {External-$\mu$ ML-DSA (Silithium).} & {Standalone targets under a shared key require separate arguments.} \\
+	{D-fuse} & {Randomized ECDSA or Falcon on $T$.} & {The Falcon direction requires a caller-selected-salt oracle.} \\
+	{F-fuse} & {Native Falcon on a digest of $T\parallel R$ (BoP-2).} & {The hash binding $T$ to the commitment $R$ must resist collisions.} \\
+    \bottomrule
+	\end{tabularx}
+	\end{table*}
+	
+	\paragraph*{Application of the unified theorem to the tested interfaces}
+	\label{app:proof-instantiations}
+	Section~VII-B gives the concatenation
+	and strong-nesting reductions.
+	In A-weak-nest the inner RSA-PSS signer also signs $T$. The simulator
+	uses that signature as the message for the locally keyed outer signer.
+	The encoding argument establishes the inner-target result for this
+	configuration~\cite[App.~B, Thm.~11]{bindel2017transitioning}.
+	
+	\emph{A/B-fuse.} Write $u=H_1(T)$ and let $r$ be the 256-bit
+	PSS salt. The post-quantum branch uses $u\parallel r$ and a
+	native ML-DSA-44 or Falcon-512 oracle. With the RSA key generated
+	locally, the reduction samples $r$ before querying this oracle
+	and completes PSS with the same salt. The signing simulation is
+	exact. On acceptance the verifier recovers the salt from the PSS
+	signature and checks the post-quantum signature on the recovered
+	input. A forgery on fresh $T^*$ with a repeated oracle input
+	implies $H_1(T^*)=H_1(T_j)$ for some earlier $T_j$. Thus the
+	binding loss is bounded by the collision probability of
+	$H_1$~\cite[Thm.~10 and App.~E.1, Fig.~32]{janneck2026bird}.
+	
+	The RSA-PSS branch uses \(H_2(u\parallel\sigma_Q\parallel r)\) as its target input. In the classical programmable ROM, the reduction requests a native PSS signature on an independent uniform \(v\in\{0,1\}^{512}\), extracts its salt \(r\), and signs \(u\parallel r\) with the local post-quantum key. It sets \(H_2(u\parallel\sigma_Q\parallel r)=v\) at a fresh oracle input and aborts if the input was already assigned~\cite[Thm.~10 and App.~E.1, Fig.~33]{janneck2026bird}. This uses independent labelled hash domains, independent component-internal hashes, and equality in distribution between native PSS and PSS with a uniformly sampled supplied salt. Since the uniform salt is independent of prior history, each assigned input forbids at most its 256-bit suffix. For \(q_S\) hybrid signing queries and at most \(q_2\) distinct inputs to \(H_2\), \(\epsilon_C\leq q_S q_2 2^{-256}\). The binding loss is bounded by the sum of the \(H_1\) and \(H_2\) collision probabilities. In this ROM, each term for \(H_j\) is at most \(\binom{q_j}{2}2^{-512}\) for at most \(q_j\) distinct inputs, including the signing and final verification evaluations.
+	
+	\emph{C/E-fuse and F-fuse.} Both use the post-quantum target
+	and can simulate signing by generating the EC key, nonce, and
+	commitment $R$ locally before querying the target oracle, then
+	computing the response using its output. Verification recovers
+	$R$ from the signature. The C/E authenticated input is
+	$\mu=H(tr\parallel R\parallel T)$ with fixed-length $tr$ and
+	$R$, and the target is the ML-DSA-44 external-$\mu$ interface
+	\cite[Thm.~2 and Fig.~10]{devevey2026compact}. The F input
+	is $H_F(T\parallel R)$ with a fixed-length compressed P-256
+	commitment, where $H_F$ denotes the labelled BoP-2 message hash.
+	F uses the native Falcon-512 interface
+	\cite[Thm.~6 and App.~D.1, Fig.~24]{janneck2026bird}.
+	Each branch has an exact simulation in its specified interface
+	game, and its binding loss is bounded by the collision
+	probability of its message hash in that model.
+	
+	\emph{D-fuse.} Both verification inputs are $T$ and hence
+	have zero binding loss. In the ECDSA branch, the oracle must
+	match the local randomized P-256/SHA-256 signature distribution.
+	The reduction uses the returned ECDSA field to derive the salt
+	and completes Falcon locally. In the Falcon branch it generates
+	the ECDSA signature locally, derives the salt, and queries a
+	caller-selected-salt Falcon oracle with freshness measured on
+	$T$. These simulations use the verification reconstruction in
+	Kwon et al.~\cite[Algs.~5--6 and Sec.~V]{kwon2024compact}.
+	
+	\emph{EUF-CMA consequences.} For the tested fusion instances, a
+	sufficient target is native ML-DSA-44 for A, native Falcon-512
+	for B and F, external-$\mu$ ML-DSA-44 for C and E, and
+	the matching randomized P-256/SHA-256 ECDSA interface for D.
+	EUF-CMA of these targets and collision resistance of their
+	respective message hashes give EUF-CMA for all six fusion
+	instances in the hybrid-only game.
+	
+	BoP-3, the basis of A-fuse and B-fuse, gives SUF-CMA in the ROM if
+	at least one component meets SUF-CMA and the traditional component
+	has a salt-unique signing interface. The salt must be uniform over
+	the prescribed space. The proof requires caller-selected salts and
+	public salt extraction, which the PSS implementation provides.
+	The concrete bound depends on the local modulus and hash choices
+	and on the PQ signature spreadness~\cite[Thm.~10]{janneck2026bird}.
+	
+	The BoP-2 result gives SUF-CMA in the ROM with a commitment-extractable identification scheme with unique responses. It uses either PQ SUF-CMA or the identification scheme's PIMP-PA security together with PQ message-bound security (MBS) and random-message validity (RMV). The challenge-space and spreadness terms in the bound must be negligible. Applying the theorem to F-fuse requires checking these hypotheses for its P-256 parameters, encodings, and hash domains~\cite[Thm.~6]{janneck2026bird}.
+	
+	D-fuse follows the shared-field design of Kwon et al. Their EUF-CMA
+	result assumes a secure surviving component and the prescribed
+	complete-forger interface for the failed component. The local salt
+	distribution and public mapping must satisfy the reduction~\cite[Sec.~V, Thms.~2--3]{kwon2024compact}. Local validation rules
+	out SUF-CMA for D-fuse, C-concat, and D-concat under the exact-object
+	acceptance rule.
+	
+	For Silithium, ML-DSA EUF-CMA and SUF-CMA give ordinary and strong
+	hybrid-target unforgeability in the QROM, respectively. In the ROM,
+	the hybrid-target assumptions depend on the component model. The
+	source gives routes based on discrete-log hardness for BUFF-Schnorr,
+	ECDSA key-recovery hardness for the ECDSA coexistence model, or the
+	specified module-LWE and module-SIS assumptions. Strong hybrid
+	unforgeability on these ROM routes also requires the source's
+	additional module-SIS assumption. Component targets have separate
+	assumptions~\cite[Cor.~2 and Thm.~7]{devevey2026compact}.
+	
+	The shared-key game in (6) follows Silithium's
+	Hybrid Unforgeability definition~\cite[Def.~16]{devevey2026compact}.
+	C-fuse uses
+	the ECDSA coexistence model. E-fuse uses the same fusion core,
+	and its standalone EC-Schnorr interface differs from the
+	BUFF-transformed interface in the source. Using the component-target guarantees requires matching the local signing and verification interfaces, the encodings, and the hash lengths to the respective models.
+	
+	For strong nesting, the source proves recognizer-based non-separability
+	for the outer component with classical signing queries; the inner
+	signature remains separable~\cite[Thm.~8]{bindel2017transitioning}.
+	BoP's black-box PQ signatures remain separable, and BoP-3 does not give
+	strong non-separability for its classical component
+	either~\cite[App.~A]{janneck2026bird}. Silithium's component-target
+	games cover separation as a restricted attack, subject to the specified
+	component algorithms and assumptions.
+	
+	\section{Definitions of Assumptions Used by the Proofs}
+	\label{app:security-assumptions}
+	
+	\paragraph{Identification schemes}
+	Let $V_{\rm ID}(pk,R,c,z)$ verify a commitment $R$, challenge $c$,
+	and response $z$. A passive transcript oracle returns an honest
+	$(R,c,z)$ generated with a uniform challenge. In the parallel
+	impersonation under passive attack (PIMP-PA) game, an adversary receives
+	the honest $pk$, this transcript oracle, and a challenge oracle.
+	Each challenge query supplies $R$ and receives a uniform $c$ from
+	the challenge space. The oracle records $(R,c)$, and the adversary
+	wins if it outputs a verifying transcript $(R^*,c^*,z^*)$ with
+	$(R^*,c^*)$ in the record. The proof specifies the challenge-query
+	bound. In the computational unique responses (UR) game, an adversary
+	with the honest $pk$ and passive transcript oracle wins if
+	\[
+	z\ne z'\ \land\
+	V_{\rm ID}(pk,R,c,z)=V_{\rm ID}(pk,R,c,z')=1 .
+	\]
+	Commitment extractability means that
+	$\mathsf{ExtCom}(pk,c,z)$ efficiently recovers an accepting commitment
+	from $pk,c,z$ for the prescribed keys and inputs. For these inputs,
+	$V_{\rm ID}(pk,\mathsf{ExtCom}(pk,c,z),c,z)=1$.
+	The BoP experiments also give the adversary access to the random
+	oracles used by the identification scheme~\cite[Defs.~8--11 and
+	Fig.~3]{janneck2026bird}.
+	
+	\paragraph{Message-bound signatures and random-message validity}
+	In the message-bound signatures (MBS) game the adversary chooses
+	$(pk,m_1,m_2,\sigma)$ and wins when
+	\begin{equation}
+		m_1\ne m_2,\qquad V(pk,m_1,\sigma)=V(pk,m_2,\sigma)=1 .
+		\label{eq:formal-mbs}
+	\end{equation}
+	This is the MBS experiment of
+	Brendel et al.~\cite[Def.~12 and Fig.~8]{brendel2021ed25519}
+	and Cremers et al.~\cite[Def.~III.2]{cremers2021buff}.
+	For random-message validity (RMV), an adversary with random-oracle
+	access first fixes $(pk,\sigma,x)$. The challenger independently
+	samples $m$ uniformly from a specified set $\mathcal M$. The adversary
+	wins if $V(pk,m\Vert x,\sigma)=1$. The suffix $x$ may be empty.
+	The bound depends on $|\mathcal M|$~\cite[Def.~14 and
+	App.~B]{janneck2026bird}.
+	
+	Janneck's reduction bounds the RMV advantage by the sum of
+	$\sqrt{\operatorname{Adv}_{\rm MBS}}$ and $1/|\mathcal M|$. When
+	$1/|\mathcal M|$ is negligible, MBS implies RMV. The reverse implication
+	fails~\cite[App.~B.1, Lemmas~1--2]{janneck2026bird}.
+	
+	\paragraph{Signature spreadness and salt uniqueness}
+	Signature spreadness is quantified by
+	\[
+	\gamma_\Sigma =
+	\max_{m,\sigma}\Pr[\mathsf{Sign}(sk,m)=\sigma],
+	\]
+	where the probability includes the oracle choice, key generation,
+	and signing randomness. The min-entropy bound is
+	$-\log_2\gamma_\Sigma$~\cite[Def.~2]{janneck2026bird}.
+	In the salt-based interface, $\mathsf{SignSalt}(sk,m,r)$ uses a
+	prescribed salt $r$, and the public extractor
+	$\mathsf{Ext}(pk,\sigma)$ recovers it. Sampling $r$ uniformly and
+	calling $\mathsf{SignSalt}$ has the same signature distribution as
+	ordinary signing. Salt uniqueness means that for a fixed admissible
+	$pk,m,r$,
+	\[
+	\bigl|\{\sigma: V(pk,m,\sigma)=1
+	\ \land\ \mathsf{Ext}(pk,\sigma)=r\}\bigr|=1.
+	\]
+	BoP-3 uses this fixed-salt condition in its
+	proof~\cite[Defs.~15--16 and proof of Thm.~10]{janneck2026bird}.
+	
+	\paragraph{Complete forger}
+	For a component with a signature represented as $(r,s)$,
+	a polynomial-time complete forger $F^c$ in the model of Kwon et al.
+	satisfies
+	\[
+	\Pr[V(pk,m,(r,F^c(pk,m,r)))=1]=1
+	\]
+	for the specified keys, messages, and admissible prescribed field $r$.
+	The algorithm makes no signing-oracle queries. This is the capability
+	used to model a failed component in that reduction~\cite[Sec.~V,
+	Def.~3]{kwon2024compact}.
+	
+	\paragraph{Computational problems}
+	The collision game asks for distinct \(x,x'\) such that \(h(x)=h(x')\). The discrete logarithm game in a prime-order group with generator \(g\) asks for \(k\) given \(g^k\) for a uniform exponent \(k\). For ECDSA key recovery in the coexistence proof, the challenger generates an ECDSA key pair with private scalar \(d\). An adversary with the public key and the specified ECDSA signing access wins by outputting \(d^*=d\)~\cite[Sec.~2.2, Defs.~1--2, Rem.~2 and Thm.~7]{devevey2026compact}. For Module-SIS, given a uniformly sampled matrix \(B\) over \(R_q\), the adversary must find a nonzero vector \(z\) satisfying \(Bz=0\bmod q\) and the specified norm bound. For Module-LWE, the adversary distinguishes \((B,Bs+e)\) from \((B,u)\), where \(u\) is uniform and \(s,e\) are sampled from the short-secret and error distributions specified by the instantiation. The advantage is the absolute difference between the two acceptance probabilities~\cite[Sec.~2.2, Defs.~3--4]{devevey2026compact}.
+	
+	\section{Detailed CPU Measurements}
+	\label{app:detailed-measurements}
+	
+	Table~\ref{tab:cpu-means} gives the signing and verification means
+	plotted in Figs.~7 and~8, with
+	the half-widths of their approximate 95\% intervals. These marginal
+	intervals do not replace the paired comparison in
+	Fig.~11, which uses the differences within each
+	key set. Table~\ref{tab:other-cpu} gives the profiled CPU time outside
+	the component stages from Fig.~10. It comes from the
+	separate instrumented run and should not be subtracted from the means
+	in Table~\ref{tab:cpu-means}.
+	
+	The \texttt{Reproducibility} directory contains the per-key
+	means in processing order and a script for the paired comparisons
+	in Figs.~11 and~12, the interval counts at $r=9$ in Section~VIII-A,
+	and the firmware example in Section~VIII-C. The crossings in
+	Table~VI use unrounded means. Substituting the rounded values
+	from Table~\ref{tab:cpu-means} into Eq.~(25) can shift these crossings.
+	
+	\begin{table*}[!t]
+		\caption{Mean signing and verification CPU time in $\mu$s, with approximate 95\% interval half-widths.}
+		\label{tab:cpu-means}
+		\centering
+		\fontsize{7}{7.4}\selectfont
+		\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}l*{10}{r}@{}}
+\toprule
+& \multicolumn{5}{c}{Sign} & \multicolumn{5}{c}{Verify} \\
+\cmidrule(lr){2-6}\cmidrule(l){7-11}
+Configuration & 64~B & 1~KiB & 16~KiB & 64~KiB & 1~MiB & 64~B & 1~KiB & 16~KiB & 64~KiB & 1~MiB \\
+\midrule
+A-concat & $1980.2{\pm}24.9$ & $1975.7{\pm}22.8$ & $2004.7{\pm}24.5$ & $2078.5{\pm}24.6$ & $3594.4{\pm}42.8$ & $107.1{\pm}1.2$ & $109.0{\pm}1.5$ & $133.6{\pm}1.7$ & $209.7{\pm}2.7$ & $1719.2{\pm}19.9$ \\
+A-nest & $1981.3{\pm}22.7$ & $1985.4{\pm}24.6$ & $2014.2{\pm}25.3$ & $2087.2{\pm}25.8$ & $3615.8{\pm}46.0$ & $108.0{\pm}1.3$ & $109.9{\pm}1.6$ & $136.2{\pm}1.8$ & $211.8{\pm}2.5$ & $1745.0{\pm}23.0$ \\
+A-fuse & $1985.4{\pm}23.2$ & $1987.9{\pm}24.2$ & $2003.3{\pm}22.1$ & $2057.3{\pm}24.9$ & $3160.3{\pm}37.4$ & $144.4{\pm}1.8$ & $145.9{\pm}2.0$ & $163.6{\pm}2.1$ & $219.5{\pm}2.7$ & $1320.7{\pm}16.3$ \\
+A-weak-nest & $1974.9{\pm}22.8$ & $1983.5{\pm}24.5$ & $1988.1{\pm}25.6$ & $2006.5{\pm}24.8$ & $2418.5{\pm}30.9$ & $105.6{\pm}1.2$ & $106.4{\pm}1.4$ & $113.7{\pm}1.5$ & $135.2{\pm}1.7$ & $548.4{\pm}6.6$ \\
+\addlinespace[2pt]
+B-concat & $1836.9{\pm}22.0$ & $1839.4{\pm}21.7$ & $1873.3{\pm}22.5$ & $1983.4{\pm}23.7$ & $4176.9{\pm}47.0$ & $52.6{\pm}0.7$ & $54.7{\pm}0.8$ & $88.9{\pm}1.2$ & $199.9{\pm}2.2$ & $2393.1{\pm}26.5$ \\
+B-nest & $1837.9{\pm}22.0$ & $1840.0{\pm}21.8$ & $1876.0{\pm}22.9$ & $1982.8{\pm}23.2$ & $4203.0{\pm}49.5$ & $53.5{\pm}0.7$ & $55.8{\pm}0.8$ & $90.2{\pm}1.2$ & $204.0{\pm}2.5$ & $2413.2{\pm}26.5$ \\
+B-fuse & $1838.5{\pm}21.3$ & $1835.8{\pm}20.6$ & $1856.0{\pm}21.5$ & $1908.1{\pm}21.3$ & $3012.5{\pm}35.6$ & $87.0{\pm}1.2$ & $88.3{\pm}1.4$ & $105.3{\pm}1.5$ & $162.1{\pm}2.2$ & $1260.0{\pm}15.1$ \\
+\addlinespace[2pt]
+C-concat & $349.7{\pm}4.5$ & $354.8{\pm}4.6$ & $379.6{\pm}4.7$ & $450.0{\pm}5.2$ & $1893.0{\pm}4.7$ & $121.9{\pm}0.2$ & $123.3{\pm}0.3$ & $147.3{\pm}0.2$ & $219.0{\pm}0.5$ & $1664.2{\pm}2.3$ \\
+C-nest & $351.3{\pm}4.9$ & $353.3{\pm}5.0$ & $377.6{\pm}4.5$ & $454.1{\pm}5.5$ & $1907.4{\pm}5.1$ & $122.1{\pm}0.3$ & $123.5{\pm}0.2$ & $147.7{\pm}0.2$ & $220.6{\pm}0.4$ & $1682.9{\pm}2.9$ \\
+C-fuse & $356.0{\pm}5.0$ & $351.2{\pm}4.8$ & $371.8{\pm}4.8$ & $423.7{\pm}4.7$ & $1473.5{\pm}5.0$ & $120.8{\pm}0.3$ & $121.7{\pm}0.3$ & $138.6{\pm}0.2$ & $191.9{\pm}0.3$ & $1243.9{\pm}1.6$ \\
+\addlinespace[2pt]
+D-concat & $223.6{\pm}2.6$ & $227.1{\pm}2.8$ & $261.8{\pm}3.2$ & $372.9{\pm}4.3$ & $2570.1{\pm}28.4$ & $72.5{\pm}0.9$ & $74.8{\pm}1.0$ & $109.9{\pm}1.4$ & $221.1{\pm}2.6$ & $2420.8{\pm}27.4$ \\
+D-nest & $224.2{\pm}2.7$ & $227.6{\pm}2.8$ & $262.8{\pm}3.2$ & $374.6{\pm}4.3$ & $2588.0{\pm}30.0$ & $72.7{\pm}0.9$ & $75.0{\pm}0.9$ & $110.6{\pm}1.4$ & $222.4{\pm}2.6$ & $2438.9{\pm}28.0$ \\
+D-fuse & $252.4{\pm}3.2$ & $256.1{\pm}3.2$ & $289.7{\pm}3.8$ & $402.3{\pm}5.0$ & $2602.8{\pm}29.8$ & $73.5{\pm}1.0$ & $75.7{\pm}1.0$ & $111.0{\pm}1.5$ & $221.7{\pm}2.6$ & $2416.9{\pm}26.0$ \\
+\addlinespace[2pt]
+E-concat & $374.5{\pm}7.2$ & $374.3{\pm}6.9$ & $413.7{\pm}7.2$ & $520.4{\pm}7.9$ & $2711.5{\pm}29.4$ & $128.9{\pm}1.5$ & $131.5{\pm}1.7$ & $166.5{\pm}2.1$ & $276.5{\pm}3.4$ & $2469.4{\pm}29.0$ \\
+E-nest & $376.0{\pm}6.1$ & $379.5{\pm}6.7$ & $414.6{\pm}7.0$ & $527.5{\pm}8.2$ & $2742.3{\pm}34.9$ & $129.3{\pm}1.6$ & $131.9{\pm}1.8$ & $168.0{\pm}2.0$ & $279.1{\pm}3.3$ & $2492.9{\pm}30.2$ \\
+E-fuse & $367.6{\pm}7.2$ & $370.6{\pm}7.1$ & $386.4{\pm}7.0$ & $443.4{\pm}6.4$ & $1539.7{\pm}19.0$ & $127.0{\pm}1.5$ & $128.9{\pm}1.8$ & $145.8{\pm}1.8$ & $201.6{\pm}2.3$ & $1300.1{\pm}15.7$ \\
+\addlinespace[2pt]
+F-concat & $229.0{\pm}2.8$ & $232.1{\pm}2.9$ & $278.0{\pm}3.6$ & $422.8{\pm}5.1$ & $3307.1{\pm}39.4$ & $73.0{\pm}0.9$ & $76.2{\pm}1.1$ & $121.9{\pm}1.8$ & $266.0{\pm}3.0$ & $3147.5{\pm}36.2$ \\
+F-nest & $229.7{\pm}3.0$ & $232.3{\pm}3.0$ & $279.0{\pm}3.8$ & $424.4{\pm}5.1$ & $3323.1{\pm}38.2$ & $73.4{\pm}0.9$ & $76.6{\pm}1.1$ & $122.7{\pm}1.7$ & $269.0{\pm}3.1$ & $3170.6{\pm}37.2$ \\
+F-fuse & $224.4{\pm}2.8$ & $226.2{\pm}2.9$ & $244.0{\pm}3.2$ & $300.1{\pm}3.8$ & $1399.5{\pm}17.1$ & $72.2{\pm}0.9$ & $73.6{\pm}1.0$ & $90.9{\pm}1.2$ & $146.4{\pm}1.7$ & $1243.4{\pm}14.3$ \\
+\bottomrule
+\end{tabular}
+	\end{table*}
+	
+	\begin{table*}[!t]
+		\caption{Profiled CPU time outside the component stages in $\mu$s.}
+		\label{tab:other-cpu}
+		\centering
+		\fontsize{8}{7.8}\selectfont
+		\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}l*{10}{r}@{}}
+\toprule
+& \multicolumn{5}{c}{Sign} & \multicolumn{5}{c}{Verify} \\
+\cmidrule(lr){2-6}\cmidrule(l){7-11}
+Configuration & 64~B & 1~KiB & 16~KiB & 64~KiB & 1~MiB & 64~B & 1~KiB & 16~KiB & 64~KiB & 1~MiB \\
+\midrule
+A-concat & 1.6 & 1.7 & 2.6 & 3.9 & 24.0 & 1.2 & 1.2 & 1.7 & 3.1 & 23.0 \\
+A-nest & 1.8 & 2.0 & 3.2 & 5.4 & 43.2 & 1.3 & 1.5 & 3.2 & 4.8 & 41.8 \\
+A-fuse & 8.5 & 9.5 & 26.8 & 81.0 & 1155.5 & 7.3 & 8.3 & 25.3 & 80.1 & 1153.9 \\
+A-weak-nest & 1.6 & 1.7 & 2.3 & 3.8 & 23.4 & 1.3 & 1.2 & 1.7 & 3.5 & 21.7 \\
+\addlinespace[2pt]
+B-concat & 1.4 & 1.3 & 2.1 & 4.0 & 22.6 & 1.0 & 1.0 & 1.4 & 3.1 & 21.6 \\
+B-nest & 1.6 & 1.6 & 2.9 & 5.2 & 41.9 & 1.2 & 1.2 & 1.9 & 5.5 & 40.7 \\
+B-fuse & 5.7 & 6.7 & 23.9 & 78.4 & 1154.6 & 4.7 & 5.7 & 22.6 & 77.5 & 1151.1 \\
+\addlinespace[2pt]
+C-concat & 1.5 & 1.5 & 2.7 & 3.8 & 24.4 & 1.4 & 1.4 & 3.0 & 3.2 & 23.3 \\
+C-nest & 1.6 & 1.9 & 3.4 & 5.5 & 39.6 & 1.4 & 1.6 & 3.5 & 4.8 & 40.4 \\
+C-fuse & 2.3 & 2.5 & 3.2 & 4.8 & 25.6 & 2.0 & 2.0 & 2.8 & 4.4 & 24.2 \\
+\addlinespace[2pt]
+D-concat & 1.3 & 1.3 & 1.9 & 3.7 & 22.0 & 1.0 & 1.0 & 1.5 & 3.2 & 21.6 \\
+D-nest & 1.3 & 1.4 & 2.4 & 4.8 & 39.8 & 1.1 & 1.1 & 1.8 & 4.5 & 40.5 \\
+D-fuse & 1.9 & 1.9 & 2.5 & 4.3 & 22.6 & 2.2 & 2.2 & 2.7 & 4.4 & 23.2 \\
+\addlinespace[2pt]
+E-concat & 1.6 & 1.6 & 2.3 & 3.5 & 23.5 & 1.3 & 1.3 & 2.1 & 3.2 & 22.7 \\
+E-nest & 1.7 & 1.8 & 3.2 & 4.7 & 41.4 & 1.4 & 1.5 & 3.6 & 4.8 & 42.3 \\
+E-fuse & 2.4 & 2.4 & 3.1 & 4.6 & 23.6 & 2.0 & 2.0 & 2.7 & 4.4 & 22.9 \\
+\addlinespace[2pt]
+F-concat & 1.3 & 1.3 & 1.9 & 3.6 & 22.0 & 1.1 & 1.1 & 1.5 & 3.0 & 21.6 \\
+F-nest & 1.4 & 1.4 & 2.3 & 4.4 & 40.4 & 1.1 & 1.1 & 2.0 & 5.1 & 40.7 \\
+F-fuse & 4.9 & 5.9 & 23.1 & 77.4 & 1149.3 & 4.4 & 5.5 & 22.4 & 76.8 & 1149.1 \\
+\bottomrule
+\end{tabular}
+	\end{table*}
+	
+	\bibliographystyle{IEEEtran}
+	\bibliography{references}
+	
+\end{document}
